@@ -1,31 +1,44 @@
 <?php
-$conn = new mysqli("localhost", "root", "", "shop");
+$config = require __DIR__ . '/config.php';
 
-if ($conn->connect_error) {
-    die("Connection failed: " . $conn->connect_error);
+try {
+    mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+
+    $conn = new mysqli(
+        (string)$config['db_host'],
+        (string)$config['db_user'],
+        (string)$config['db_password'],
+        (string)$config['db_name'],
+        (int)$config['db_port']
+    );
+    $conn->set_charset('utf8mb4');
+} catch (Throwable $e) {
+    error_log('WOW Shop database connection failed: ' . $e->getMessage());
+    http_response_code(500);
+    exit('The store is temporarily unavailable. Please try again later.');
 }
 
 // Ensure the products table has image support.
 $hasImage = $conn->query("SHOW COLUMNS FROM products LIKE 'image'");
-if ($hasImage && $hasImage->num_rows === 0) {
+if ($hasImage->num_rows === 0) {
     $conn->query("ALTER TABLE products ADD COLUMN image VARCHAR(255) NULL");
 }
 
 // Ensure the products table supports categories.
 $hasCategory = $conn->query("SHOW COLUMNS FROM products LIKE 'category'");
-if ($hasCategory && $hasCategory->num_rows === 0) {
+if ($hasCategory->num_rows === 0) {
     $conn->query("ALTER TABLE products ADD COLUMN category VARCHAR(100) NOT NULL DEFAULT 'Other'");
 }
 
 // Ensure the products table supports optional product videos.
 $hasVideo = $conn->query("SHOW COLUMNS FROM products LIKE 'video'");
-if ($hasVideo && $hasVideo->num_rows === 0) {
+if ($hasVideo->num_rows === 0) {
     $conn->query("ALTER TABLE products ADD COLUMN video VARCHAR(255) NULL");
 }
 
 // Ensure the products table supports optional product descriptions.
 $hasDescription = $conn->query("SHOW COLUMNS FROM products LIKE 'description'");
-if ($hasDescription && $hasDescription->num_rows === 0) {
+if ($hasDescription->num_rows === 0) {
     $conn->query("ALTER TABLE products ADD COLUMN description TEXT NULL");
 }
 
@@ -54,7 +67,7 @@ $orderColumns = [
 ];
 foreach ($orderColumns as $col => $alterSql) {
     $colCheck = $conn->query("SHOW COLUMNS FROM orders LIKE '$col'");
-    if ($colCheck && $colCheck->num_rows === 0) {
+    if ($colCheck->num_rows === 0) {
         $conn->query($alterSql);
     }
 }
@@ -95,7 +108,6 @@ $conn->query("CREATE TABLE IF NOT EXISTS payments (
         ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
-// Create users table for login/signup
 $conn->query("CREATE TABLE IF NOT EXISTS users (
     id INT AUTO_INCREMENT PRIMARY KEY,
     username VARCHAR(255) NOT NULL UNIQUE,
@@ -103,4 +115,3 @@ $conn->query("CREATE TABLE IF NOT EXISTS users (
     role ENUM('user','admin') NOT NULL DEFAULT 'user',
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-?>
